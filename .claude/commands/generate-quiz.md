@@ -1,128 +1,104 @@
 # Generate Quiz
 
-Generate an interactive timed quiz on any topic. Supports material uploads, web search, and custom difficulty/format configuration.
+Generate an interactive timed quiz on any topic. Claude does all the work directly — no API server, no API key needed.
 
 ## Steps
 
 ### 1. Gather requirements
 
-Ask the user for the following (skip any already provided):
+Ask the user for (skip anything they already provided):
 
-- **Topic** — subject or specific concept to test on (required)
-- **Source materials** — one of:
-  - Paste text directly
-  - File path to read (PDF, txt, md)
-  - `search:<your query>` — will fetch material from the web
-  - Leave blank to use Claude's built-in knowledge
-- **Difficulty** — `easy` | `medium` | `hard` (default: medium)
-- **Question count** — how many questions (default: 10, max: 30)
-- **Time per question** — seconds per question (default: 60)
-- **Question types** — any combination of:
-  - `multiple-choice` (4 options, one correct)
-  - `true-false`
-  - `short-answer`
-  - Default: multiple-choice + true-false
+| Setting | Default | Options |
+|---|---|---|
+| Topic | required | any subject |
+| Materials | none | paste text / file path / `search:<query>` |
+| Difficulty | medium | easy · medium · hard |
+| Question count | 10 | 3–30 |
+| Time per question | 60s | 15–180s |
+| Question types | MC + TF | multiple-choice, true-false, short-answer |
 
-### 2. Fetch or read materials
+### 2. Load materials (if any)
 
-- If the user said `search:<query>`: use WebSearch to find relevant content, then summarize the key concepts and facts into plain text to use as source material.
-- If the user gave a file path: use Read to load the file contents.
-- If the user pasted text: use it directly.
-- If nothing was provided: proceed with Claude's knowledge only.
+- **File path given** → use Read to load the file
+- **`search:<query>`** → use WebSearch to find relevant content, then WebFetch the most useful result; summarize key facts and concepts into plain text
+- **Text pasted** → use it directly
+- **Nothing** → proceed on your own knowledge
+
+If materials exceed ~6000 words, summarize the most important concepts before proceeding.
 
 ### 3. Generate the quiz
 
-**Option A — Dev server is running** (preferred)
-
-Call `POST http://localhost:3000/api/generate` with:
+Generate a quiz in the following exact JSON format. Do this yourself — no API calls, no external services:
 
 ```json
 {
+  "id": "<uuid>",
+  "title": "<descriptive quiz title>",
   "topic": "<topic>",
-  "materials": "<source text or null>",
-  "questionCount": 10,
-  "difficulty": "medium",
-  "questionTypes": ["multiple-choice", "true-false"],
-  "timeLimitSeconds": 60
+  "description": "<1-2 sentences about what this quiz covers>",
+  "difficulty": "easy|medium|hard",
+  "totalTimeSeconds": <sum of all timeLimitSeconds>,
+  "createdAt": "<ISO timestamp>",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "multiple-choice",
+      "question": "<question text>",
+      "options": [
+        { "id": "a", "text": "<option>" },
+        { "id": "b", "text": "<option>" },
+        { "id": "c", "text": "<option>" },
+        { "id": "d", "text": "<option>" }
+      ],
+      "correctAnswer": "b",
+      "explanation": "<why correct, and why each wrong option is wrong>",
+      "difficulty": "easy|medium|hard",
+      "timeLimitSeconds": 60
+    }
+  ]
 }
 ```
 
-Use Bash to make the request:
-```bash
-curl -s -X POST http://localhost:3000/api/generate \
-  -H "Content-Type: application/json" \
-  -d '<json body>'
-```
-
-**Option B — Dev server not running**
-
-Generate the quiz directly. Produce valid JSON matching this schema:
-
-```typescript
-{
-  id: string            // crypto.randomUUID()
-  title: string         // descriptive quiz title
-  topic: string
-  description: string   // 1-2 sentences about what this quiz covers
-  difficulty: "easy" | "medium" | "hard"
-  totalTimeSeconds: number   // sum of all question time limits
-  createdAt: string          // ISO timestamp
-  questions: Array<{
-    id: string               // "q1", "q2", etc.
-    type: "multiple-choice" | "true-false" | "short-answer"
-    question: string
-    options?: Array<{ id: string; text: string }>   // MC: 4 options a-d, TF: true/false
-    correctAnswer: string    // option id for MC/TF, answer text for short-answer
-    explanation: string      // explain why correct AND why wrong options are wrong
-    difficulty: "easy" | "medium" | "hard"
-    timeLimitSeconds: number
-  }>
-}
-```
-
-Guidelines for great questions:
+**Rules for great questions:**
 - Test genuine understanding, not just memorization
-- Explanations should be educational — teach the WHY
-- Distribute difficulty: ~30% easy, ~50% medium, ~20% hard for "medium" overall
-- Wrong options (distractors) should be plausible, not obviously wrong
-- For short-answer: keep answers short (1-5 words) and unambiguous
+- Multiple-choice: exactly 4 options (a–d), one correct, distractors must be plausible
+- True-false: options are exactly `[{"id":"true","text":"True"},{"id":"false","text":"False"}]`
+- Short-answer: omit `options`; `correctAnswer` is the expected text (1–5 words, unambiguous)
+- Explanations must be educational — explain the WHY, and address why wrong options are wrong
+- Spread difficulty: ~30% easy, ~50% medium, ~20% hard for a "medium" quiz
+- Time guidance: easy ≈ 30s, medium ≈ 60s, hard ≈ 90s
 
-### 4. Save and display output
+### 4. Save to file
 
-Save the generated quiz JSON to `quiz-output.json` in the current working directory:
+Write the generated JSON to `quiz-output.json` in the current directory using the Write tool.
 
-```bash
-# Write the JSON to file
+### 5. Display summary
+
+Print a readable summary:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Quiz: <title>
+ Topic: <topic>  |  Difficulty: <difficulty>
+ Questions: <n>  |  Est. time: <totalTimeSeconds>s
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Q1 [multiple-choice · 60s] <question text>
+ Q2 [true-false · 30s] <question text>
+ ...
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Saved to: quiz-output.json
 ```
 
-Then display a readable summary:
-
-```
-Quiz: <title>
-Topic: <topic>
-Questions: <count> | Difficulty: <difficulty> | Est. time: <totalTimeSeconds>s
-
-Sample questions:
-  Q1 [multiple-choice, 60s]: <question text>
-  Q2 [true-false, 30s]: <question text>
-  ...
-
-Full quiz saved to: quiz-output.json
-```
-
-### 5. Next steps
+### 6. Next steps
 
 Tell the user:
 
-> To take this quiz interactively with a timer and instant feedback:
-> 1. `cd test-prep && npm install && npm run dev`
-> 2. Visit http://localhost:3000
-> 3. Your quiz (`quiz-output.json`) will be auto-loaded, or enter the topic manually.
-
----
-
-## Tips
-
-- For long materials (> 8000 words), summarize the key points before generating — focus on core concepts, not full verbatim text
-- If a topic is ambiguous, ask the user to specify a scope (e.g. "Python" → "Python data structures" or "Python web frameworks")
-- Validate that `correctAnswer` matches an actual option id for MC/TF questions before outputting
+> **To take this quiz in the browser** (timed, with instant feedback):
+> ```bash
+> cd test-prep
+> cp .env.example .env.local   # add ANTHROPIC_API_KEY (only needed for web search feature)
+> npm install && npm run dev
+> ```
+> Visit http://localhost:3000 — configure your quiz there and hit Generate.
+>
+> Or use `quiz-output.json` in any JSON-capable quiz runner.
