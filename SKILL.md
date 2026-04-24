@@ -21,11 +21,20 @@ description: >
 
 | User says | Action |
 |---|---|
-| "quiz me on X" / "test me on X" | Generate quiz, ask difficulty + count |
+| "quiz me on X" | IMMEDIATELY output HTML quiz file — no prompts |
 | "practice exam for X cert" | Load cert folder if exists, else ingest blueprint |
 | "I'm studying for X" | Ask what they want — quiz, explain topics, or identify weak areas |
 | Uploads a PDF / paste text | Ingest as source material, generate questions from it |
 | "add X cert" | Run the new-cert protocol (scripts/new-cert.md) |
+
+---
+
+## ⚠️ CRITICAL DELIVERY RULE
+NEVER run a conversational quiz in chat.
+When user says "quiz me" → output the HTML quiz file immediately.
+Say one line: "Here's your [cert] quiz — opens in any browser."
+Then STOP. The HTML handles timer, feedback, scoring.
+Exception only if user explicitly says "ask me in chat".
 
 ---
 
